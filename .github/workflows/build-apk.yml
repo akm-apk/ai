@@ -1,0 +1,57 @@
+
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_tag:
+        description: Release tag containing source ZIP
+        required: true
+        default: v1.0
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Download source ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.source_tag }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'AKM_Create_AI_RAJ_RENAMED.zip' --dir .
+
+      - name: Install APKTool
+        run: |
+          curl -L --fail -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar
+          echo '#!/bin/bash' > apktool
+          echo 'exec java -jar "$GITHUB_WORKSPACE/apktool.jar" "$@"' >> apktool
+          chmod +x apktool
+
+      - name: Build APK
+        run: |
+          unzip -q AKM_Create_AI_RAJ_RENAMED.zip -d source
+          ./apktool b 'source/AKM_Meta_Tools_v1.0(1)_base_src' -f -o unsigned.apk
+
+      - name: Sign APK
+        run: |
+          sdkmanager "build-tools;35.0.0"
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          keytool -genkeypair -keystore debug.jks -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android"
+          "$BT/zipalign" -f -p 4 unsigned.apk aligned.apk
+          "$BT/apksigner" sign --ks debug.jks --ks-pass pass:android --key-pass pass:android --out AKM_Meta_Tools.apk aligned.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AKM-Meta-Tools-APK
+          path: AKM_Meta_Tools.apk
