@@ -1,5 +1,5 @@
 
-name: Build AKM Meta Tools APK
+name: Build AKM Create AI APK
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ on:
         default: v1.0
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -36,7 +36,9 @@ jobs:
             --pattern 'AKM_Create_AI_with_apktool_yml.zip' \
             --dir .
 
-      - name: Install APKTool 2.9.3
+          test -s AKM_Create_AI_with_apktool_yml.zip
+
+      - name: Download Apktool 2.9.3
         run: |
           curl -L --fail -o apktool.jar \
             https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
@@ -56,7 +58,7 @@ jobs:
 
       - name: Build APK
         run: |
-          java -jar apktool.jar b "$PROJECT_DIR" \
+          java -Xmx4g -jar apktool.jar b "$PROJECT_DIR" \
             -f -o unsigned.apk
 
           test -s unsigned.apk
@@ -82,17 +84,27 @@ jobs:
           fi
 
           test -n "$APK"
-          cp "$APK" AKM_Meta_Tools.apk
+          cp "$APK" AKM_Create_AI.apk
 
       - name: Verify APK
         run: |
-          test -s AKM_Meta_Tools.apk
-          jarsigner -verify AKM_Meta_Tools.apk
+          test -s AKM_Create_AI.apk
+          jarsigner -verify AKM_Create_AI.apk
 
-      - name: Upload APK
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AKM-Meta-Tools-APK
-          path: AKM_Meta_Tools.apk
+          name: AKM-Create-AI-APK
+          path: AKM_Create_AI.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.source_tag }}
+        run: |
+          gh release upload "$TAG" \
+            AKM_Create_AI.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
